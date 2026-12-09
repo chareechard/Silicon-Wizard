@@ -1,3 +1,37 @@
+`default_nettype none
+
+module tt_um_example (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
+);
+
+    wire full;
+    wire empty;
+
+    assign uio_oe  = 8'b0000_1100;
+    assign uio_out = {4'b0000, empty, full, 2'b00};
+
+    sync_fifo u_fifo (
+        .clk     (clk),
+        .rst_n   (rst_n),
+        .wr_en   (uio_in[0]),
+        .wr_data (ui_in),
+        .rd_en   (uio_in[1]),
+        .rd_data (uo_out),
+        .full    (full),
+        .empty   (empty)
+    );
+
+    wire _unused = &{ena, uio_in[7:2], 1'b0};
+
+endmodule
+
 module sync_fifo (
     input  wire       clk,
     input  wire       rst_n,
