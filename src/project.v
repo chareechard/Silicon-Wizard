@@ -1,27 +1,48 @@
-/*
- * Copyright (c) 2024 Your Name
- * SPDX-License-Identifier: Apache-2.0
- */
-
-`default_nettype none
-
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module sync_fifo (
+    input  wire       clk,
+    input  wire       rst_n,
+    input  wire       wr_en,
+    input  wire [7:0] wr_data,
+    input  wire       rd_en,
+    output reg  [7:0] rd_data,
+    output wire       full,
+    output wire       empty
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+    reg [7:0] mem [0:7];
+    reg [2:0] wr_ptr;
+    reg [2:0] rd_ptr;
+    reg [3:0] count;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+    assign empty = (count == 4'd0);
+    assign full  = (count == 4'd8);
+
+    wire valid_wr = wr_en && !full;
+    wire valid_rd = rd_en && !empty;
+
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            wr_ptr  <= 3'd0;
+            rd_ptr  <= 3'd0;
+            count   <= 4'd0;
+            rd_data <= 8'd0;
+        end else begin
+            if (valid_wr) begin
+                mem[wr_ptr] <= wr_data;
+                wr_ptr      <= wr_ptr + 3'd1;
+            end
+
+            if (valid_rd) begin
+                rd_data <= mem[rd_ptr];
+                rd_ptr  <= rd_ptr + 3'd1;
+            end
+
+            case ({valid_wr, valid_rd})
+                2'b10:   count <= count + 4'd1;
+                2'b01:   count <= count - 4'd1;
+                default: count <= count;
+            endcase
+        end
+    end
 
 endmodule
