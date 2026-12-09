@@ -1,11 +1,11 @@
 # Tiny Tapeout project information
 project:
-  title:        ""      # Project title
-  author:       ""      # Your name
+  title:        "8x8 Synchronous FIFO"      # Project title
+  author:       "chareechard"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  ""      # One line description of what your project does
+  description:  "8-bit wide, 8-deep circular synchronous FIFO with full and empty status flags"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
+  clock_hz:     50000000       # Clock frequency in Hz (or 0 if not applicable)
 
   # How many tiles your design occupies? A single tile is about 167x108 uM.
   tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2
@@ -23,30 +23,30 @@ project:
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: ""
-  ui[1]: ""
-  ui[2]: ""
-  ui[3]: ""
-  ui[4]: ""
-  ui[5]: ""
-  ui[6]: ""
-  ui[7]: ""
+  ui[0]: "wr_data[0]"
+  ui[1]: "wr_data[1]"
+  ui[2]: "wr_data[2]"
+  ui[3]: "wr_data[3]"
+  ui[4]: "wr_data[4]"
+  ui[5]: "wr_data[5]"
+  ui[6]: "wr_data[6]"
+  ui[7]: "wr_data[7]"
 
   # Outputs
-  uo[0]: ""
-  uo[1]: ""
-  uo[2]: ""
-  uo[3]: ""
-  uo[4]: ""
-  uo[5]: ""
-  uo[6]: ""
-  uo[7]: ""
+  uo[0]: "rd_data[0]"
+  uo[1]: "rd_data[1]"
+  uo[2]: "rd_data[2]"
+  uo[3]: "rd_data[3]"
+  uo[4]: "rd_data[4]"
+  uo[5]: "rd_data[5]"
+  uo[6]: "rd_data[6]"
+  uo[7]: "rd_data[7]"
 
   # Bidirectional pins
-  uio[0]: ""
-  uio[1]: ""
-  uio[2]: ""
-  uio[3]: ""
+  uio[0]: "wr_en"
+  uio[1]: "rd_en"
+  uio[2]: "full"
+  uio[3]: "empty"
   uio[4]: ""
   uio[5]: ""
   uio[6]: ""
