@@ -32,51 +32,206 @@ module tt_um_example (
 
 endmodule
 
-module sync_fifo (
-    input  wire       clk,
-    input  wire       rst_n,
-    input  wire       wr_en,
-    input  wire [7:0] wr_data,
-    input  wire       rd_en,
-    output reg  [7:0] rd_data,
-    output wire       full,
-    output wire       empty
+
+module dot_product #(
+    parameter DATA_WIDTH = 8,
+    parameter ACC_WIDTH = 18
+)(
+    input wire clk,
+    input wire rst,
+    input wire s,
+
+    input wire [31:0] X_bus,
+    input wire [31:0] W_bus,
+
+    output wire S2,
+    output wire S1,
+    output wire S0,
+
+    output wire N2,
+    output wire N1,
+    output wire N0,
+
+    output reg sel1,
+    output reg sel0,
+
+    output wire en,
+    output wire done,
+    output wire clr,
+
+    output reg signed [ACC_WIDTH-1:0] Y
 );
 
-    reg [7:0] mem [0:7];
-    reg [2:0] wr_ptr;
-    reg [2:0] rd_ptr;
-    reg [3:0] count;
+    // STATE DEFINITIONS
+    localparam IDLE = 3'b000;
+    localparam ST1  = 3'b001;
+    localparam ST2  = 3'b010;
+    localparam ST3  = 3'b011;
+    localparam ST4  = 3'b100;
+    localparam ST5  = 3'b101;
 
-    assign empty = (count == 4'd0);
-    assign full  = (count == 4'd8);
+    reg [2:0] state, next_state;
 
-    wire valid_wr = wr_en && !full;
-    wire valid_rd = rd_en && !empty;
+    // PRESENT STATE OUTPUTS
+    assign S2 = state[2];
+    assign S1 = state[1];
+    assign S0 = state[0];
 
+    // NEXT STATE OUTPUTS
+    assign N2 = next_state[2];
+    assign N1 = next_state[1];
+    assign N0 = next_state[0];
+
+    // NEXT STATE LOGIC
+    always @(*) begin
+        case (state)
+
+            IDLE:
+                if (s)
+                    next_state = ST1;
+                else
+                    next_state = IDLE;
+
+            ST1: next_state = ST2;
+            ST2: next_state = ST3;
+            ST3: next_state = ST4;
+            ST4: next_state = ST5;
+            ST5: next_state = IDLE;
+
+            default: next_state = IDLE;
+
+        endcase
+    end
+
+    // STATE REGISTER
     always @(posedge clk) begin
-        if (!rst_n) begin
-            wr_ptr  <= 3'd0;
-            rd_ptr  <= 3'd0;
-            count   <= 4'd0;
-            rd_data <= 8'd0;
-        end else begin
-            if (valid_wr) begin
-                mem[wr_ptr] <= wr_data;
-                wr_ptr      <= wr_ptr + 3'd1;
+        if (rst)
+            state <= IDLE;
+        else
+            state <= next_state;
+    end
+
+    // SEL1 AND SEL0 CONTROL LOGIC
+    always @(*) begin
+        case (state)
+
+            IDLE: begin
+                sel1 = 1'b0;
+                sel0 = 1'b0;
             end
 
-            if (valid_rd) begin
-                rd_data <= mem[rd_ptr];
-                rd_ptr  <= rd_ptr + 3'd1;
+            ST1: begin
+                sel1 = 1'b0;
+                sel0 = 1'b0;
             end
 
-            case ({valid_wr, valid_rd})
-                2'b10:   count <= count + 4'd1;
-                2'b01:   count <= count - 4'd1;
-                default: count <= count;
-            endcase
+            ST2: begin
+                sel1 = 1'b0;
+                sel0 = 1'b1;
+            end
+
+            ST3: begin
+                sel1 = 1'b1;
+                sel0 = 1'b0;
+            end
+
+            ST4: begin
+                sel1 = 1'b1;
+                sel0 = 1'b1;
+            end
+
+            ST5: begin
+                sel1 = 1'b0;
+                sel0 = 1'b0;
+            end
+
+            default: begin
+                sel1 = 1'b0;
+                sel0 = 1'b0;
+            end
+
+        endcase
+    end
+
+    // CONTROL OUTPUTS
+    assign en = (state == ST1 || state == ST2 ||
+                 state == ST3 || state == ST4);
+
+    assign done = (state == ST5);
+
+    assign clr = (state == IDLE);
+
+    // DATAPATH REGISTERS
+    reg signed [DATA_WIDTH-1:0] X_reg, W_reg;
+
+    reg signed [ACC_WIDTH-1:0] accumulator;
+
+    wire signed [2*DATA_WIDTH-1:0] product;
+
+    wire signed [ACC_WIDTH-1:0] product_extended;
+
+    // INPUT AND WEIGHT SELECTION
+    always @(*) begin
+        case ({sel1, sel0})
+
+            2'b00: begin
+                X_reg = X_bus[7:0];
+                W_reg = W_bus[7:0];
+            end
+
+            2'b01: begin
+                X_reg = X_bus[15:8];
+                W_reg = W_bus[15:8];
+            end
+
+            2'b10: begin
+                X_reg = X_bus[23:16];
+                W_reg = W_bus[23:16];
+            end
+
+            2'b11: begin
+                X_reg = X_bus[31:24];
+                W_reg = W_bus[31:24];
+            end
+
+            default: begin
+                X_reg = 0;
+                W_reg = 0;
+            end
+
+        endcase
+    end
+
+    // MULTIPLIER
+    assign product = X_reg * W_reg;
+
+    // SIGN EXTENSION
+    assign product_extended =
+        {{(ACC_WIDTH-2*DATA_WIDTH)
+          {product[2*DATA_WIDTH-1]}}, product};
+
+    // ACCUMULATOR
+    always @(posedge clk) begin
+
+        if (rst) begin
+            accumulator <= 0;
+            Y <= 0;
         end
+
+        else if (clr) begin
+            accumulator <= 0;
+        end
+
+        else if (en) begin
+
+            accumulator <= accumulator + product_extended;
+
+            if (state == ST4) begin
+                Y <= accumulator + product_extended;
+            end
+
+        end
+
     end
 
 endmodule
